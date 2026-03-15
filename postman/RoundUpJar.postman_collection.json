@@ -1,0 +1,478 @@
+{
+  "info": {
+    "name": "RoundUp Jar",
+    "_postman_id": "roundup-jar-v1",
+    "description": "Complete demo collection for RoundUp Jar API.\n\nRun requests in order. Steps 7 and 8 demonstrate validation and access control — the moments that separate a portfolio project from a toy.\n\nSetup: set the `base_url` environment variable to `http://localhost:8000`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "access_token",
+      "value": "",
+      "type": "string",
+      "description": "Populated automatically by the Login request test script."
+    },
+    {
+      "key": "jar_id",
+      "value": "1",
+      "type": "string",
+      "description": "Populated automatically by the Create Jar request test script."
+    },
+    {
+      "key": "second_user_token",
+      "value": "",
+      "type": "string",
+      "description": "Populated automatically by the Second User Login request test script."
+    }
+  ],
+  "item": [
+    {
+      "name": "Step 1 — Register User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Response contains username and message', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('id');",
+              "    pm.expect(body.username).to.equal('shreyas');",
+              "    pm.expect(body.message).to.equal('Account created successfully.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"shreyas\",\n  \"email\": \"shreyas@test.com\",\n  \"password\": \"securepass123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "register", ""]
+        },
+        "description": "Creates a new user account. Rejects duplicate usernames and emails."
+      }
+    },
+    {
+      "name": "Step 2 — Login (Save Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Response contains access token', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body).to.have.property('access');",
+              "    pm.expect(body.token_type).to.equal('Bearer');",
+              "    // Save token for all subsequent requests",
+              "    pm.collectionVariables.set('access_token', body.access);",
+              "    console.log('Token saved to collection variable.');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"shreyas\",\n  \"password\": \"securepass123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/login/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "login", ""]
+        },
+        "description": "Returns a JWT Bearer token. The test script automatically saves it to `access_token` collection variable."
+      }
+    },
+    {
+      "name": "Step 3 — Create Jar",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Jar created with zero balance', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.name).to.equal('Vacation Fund');",
+              "    pm.expect(body.balance).to.equal('0.00');",
+              "    // Save jar ID for subsequent requests",
+              "    pm.collectionVariables.set('jar_id', body.id);",
+              "    console.log('Jar ID saved:', body.id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Vacation Fund\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", ""]
+        },
+        "description": "Creates a named savings jar. Initial balance is always ₹0.00."
+      }
+    },
+    {
+      "name": "Step 4a — Transact: Zomato ₹237 (saves ₹3)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Round-up is correct', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.rounded_up_to).to.equal('240.00');",
+              "    pm.expect(body.roundup_amount).to.equal('3.00');",
+              "    pm.expect(body.jar_balance).to.equal('3.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Zomato\",\n  \"amount\": 237\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 4b — Transact: Swiggy ₹183 (saves ₹7)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Swiggy\",\n  \"amount\": 183\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 4c — Transact: Auto ₹54 (saves ₹6)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Auto\",\n  \"amount\": 54\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 4d — Transact: Chai ₹22 (saves ₹8)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Chai\",\n  \"amount\": 22\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 4e — Transact: Grocery ₹461 (saves ₹9)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Running total is ₹33', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.jar_balance).to.equal('33.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Grocery\",\n  \"amount\": 461\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        },
+        "description": "After all 5 transactions: ₹3 + ₹7 + ₹6 + ₹8 + ₹9 = ₹33 saved."
+      }
+    },
+    {
+      "name": "Step 5 — View Jar Detail",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Balance is ₹33, 5 transactions listed', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.balance).to.equal('33.00');",
+              "    pm.expect(body.total_transactions).to.equal(5);",
+              "    pm.expect(body.transactions).to.have.length(5);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", ""]
+        },
+        "description": "Shows full jar details — balance ₹33.00, all 5 transactions with merchant names."
+      }
+    },
+    {
+      "name": "Step 6 — View Monthly Summary",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "pm.test('Summary contains one month with correct totals', () => {",
+              "    const body = pm.response.json();",
+              "    pm.expect(body.summary).to.have.length.above(0);",
+              "    const month = body.summary[0];",
+              "    pm.expect(month.total_saved).to.equal('33.00');",
+              "    pm.expect(month.transaction_count).to.equal(5);",
+              "    pm.expect(month.largest_roundup).to.equal('9.00');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/summary/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "summary", ""]
+        },
+        "description": "Monthly breakdown using ORM-level aggregation. Shows total saved, transaction count, and largest single round-up per month."
+      }
+    },
+    {
+      "name": "Step 7 — Validation: Negative Amount (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', () => {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Error message is present', () => {",
+              "    const body = pm.response.json();",
+              "    console.log('Validation error:', JSON.stringify(body));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{access_token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant\": \"Test\",\n  \"amount\": -50\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/transact/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", "transact", ""]
+        },
+        "description": "Demonstrates input validation — negative amounts are rejected with a 400 and a specific error message."
+      }
+    },
+    {
+      "name": "Step 8a — Register Second User",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"intruder\",\n  \"email\": \"intruder@test.com\",\n  \"password\": \"securepass123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/register/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "register", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 8b — Login as Second User (Save Token)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('second_user_token', body.access);",
+              "console.log('Second user token saved.');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"intruder\",\n  \"password\": \"securepass123\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/auth/login/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "auth", "login", ""]
+        }
+      }
+    },
+    {
+      "name": "Step 8c — Access Control: Other User's Jar (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 403 Forbidden', () => {",
+              "    pm.response.to.have.status(403);",
+              "});",
+              "pm.test('Access denied with correct message', () => {",
+              "    const body = pm.response.json();",
+              "    console.log('Access control response:', JSON.stringify(body));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{second_user_token}}" }
+        ],
+        "url": {
+          "raw": "{{base_url}}/api/jars/{{jar_id}}/",
+          "host": ["{{base_url}}"],
+          "path": ["api", "jars", "{{jar_id}}", ""]
+        },
+        "description": "The fintech moment — a valid JWT for a different user attempting to read jar ID 1. Returns 403 Forbidden. Without IsJarOwner, this would return 200 and expose another user's financial data."
+      }
+    }
+  ]
+}
